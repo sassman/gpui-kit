@@ -2239,6 +2239,12 @@ Rename:
     zh-HK: 此處未重新命名任何內容。
     zh-TW: 此處未重新命名任何內容。
 ConflictResolv:
+  UnchangedLines:
+    en: "%{count} unchanged lines"
+    pt-BR: "%{count} linhas inalteradas"
+    ru: "%{count} неизменённых строк"
+    zh-CN: "%{count} 行未更改"
+    zh-HK: "%{count} 行未變更"
   YourChanges:
     en: Your changes
     pt-BR: "Suas mudanças"
