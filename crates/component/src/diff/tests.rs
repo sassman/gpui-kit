@@ -143,7 +143,16 @@ fn context_disclosures_reveal_source_ranges_without_retargeting_selection(cx: &m
             item_ix: 3,
             offset_in_item: px(0.),
         });
+        assert!(
+            state
+                .expanded_lines("review.txt", DiffSide::Modified)
+                .is_empty()
+        );
         state.expand_fold(0, folds[0].clone(), super::state::FoldExpansion::All, cx);
+        assert_eq!(
+            state.expanded_lines("review.txt", DiffSide::Modified),
+            [(1, 13)]
+        );
         assert_eq!(state.list().logical_scroll_top().item_ix, 15);
         assert!(matches!(
             state.rows().get(1),

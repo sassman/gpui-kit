@@ -924,6 +924,33 @@ impl DiffState {
         &self.folds
     }
 
+    /// The unchanged lines of the file at `path` the reader disclosed past
+    /// the configured context, as inclusive `side` line numbers, one range
+    /// per disclosure and possibly overlapping. A host that derives another
+    /// view from the patch reads them to follow what the diff shows.
+    pub fn expanded_lines(&self, path: &str, side: DiffSide) -> Vec<(usize, usize)> {
+        let Some(file) = self.file_ix(path) else {
+            return Vec::new();
+        };
+        let document = &self.files[file];
+        let pairs = document.pairs();
+        self.expanded[file]
+            .iter()
+            .filter_map(|range| {
+                let range = range.start.min(pairs.len())..range.end.min(pairs.len());
+                let mut lines = pairs[range].iter().filter_map(|pair| {
+                    let index = match side {
+                        DiffSide::Original => pair.original(),
+                        DiffSide::Modified => pair.modified(),
+                    }?;
+                    Some(document.line_number(side, index))
+                });
+                let first = lines.next()?;
+                Some((first, lines.next_back().unwrap_or(first)))
+            })
+            .collect()
+    }
+
     /// Whether the fold at `ix` of [`Self::folds`] currently shows its lines.
     pub fn is_fold_revealed(&self, ix: usize) -> bool {
         self.revealed_folds.contains(&ix)
