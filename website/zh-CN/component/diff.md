@@ -208,6 +208,10 @@ self.diff.update(cx, |state, cx| {
 `DiffEvent::FileCollapsed(path)` 或 `DiffEvent::FileExpanded(path)`。`set_files`
 安装路径相同的新版本时，已收起的文件保持收起。
 
+`set_file_rows_hidden(path, hidden, cx)` 隐藏文件的各行，但文件保持展开：文件头和文件级
+annotation 仍然显示，应用可以在原处以自己的形式呈现该文件，例如渲染后的预览。滚动到其中某一行时，
+各行重新显示。
+
 ## 选择与复制
 
 通过指定路径、侧和包含两端的行范围，以程序方式选择源文件行：

@@ -246,6 +246,11 @@ collapse files the reviewer has marked as viewed. A user's toggle emits
 files stay collapsed when `set_files` installs a newer revision with the same
 path.
 
+`set_file_rows_hidden(path, hidden, cx)` hides a file's rows and leaves it
+expanded: the header and the file's annotations stay, so an application can
+show the file in a form of its own in their place, such as a rendered preview.
+Scrolling to one of its lines shows the rows again.
+
 ## Selection and copying
 
 Select source lines programmatically using a path, a side and an inclusive

@@ -287,6 +287,7 @@ pub struct DiffState {
     min_collapsed_lines: usize,
     expanded: Vec<Vec<Range<usize>>>,
     collapsed: HashSet<SharedString>,
+    rows_hidden: HashSet<SharedString>,
     folds: Vec<DiffFold>,
     /// Indices into `folds` whose rows show; reset with the fold set.
     revealed_folds: HashSet<usize>,
@@ -455,6 +456,7 @@ impl DiffState {
             expansion_lines: 20,
             min_collapsed_lines: 2,
             collapsed: HashSet::new(),
+            rows_hidden: HashSet::new(),
             folds: Vec::new(),
             revealed_folds: HashSet::new(),
             resolutions: HashMap::new(),
@@ -694,6 +696,12 @@ impl DiffState {
         self.collapsed.contains(path)
     }
 
+    /// Whether the rows of the file at `path` are hidden by
+    /// [`Self::set_file_rows_hidden`].
+    pub fn is_file_rows_hidden(&self, path: &str) -> bool {
+        self.rows_hidden.contains(path)
+    }
+
     pub(crate) fn rows(&self) -> &Rc<Vec<DisplayRow>> {
         &self.rows
     }
@@ -788,6 +796,8 @@ impl DiffState {
         self.files = files.into_iter().collect();
         self.file_ixs = file_ixs(&self.files);
         self.collapsed
+            .retain(|path| self.file_ixs.contains_key(path));
+        self.rows_hidden
             .retain(|path| self.file_ixs.contains_key(path));
         // Folds point into one revision's lines; a new patch starts clean.
         self.focused.clear();
@@ -1102,6 +1112,28 @@ impl DiffState {
             .to_owned()
     }
 
+    /// Hides the rows of the file at `path`, or shows them again, leaving
+    /// the file expanded: its header and file annotations stay, so an
+    /// application can show the file in a form of its own in their place.
+    /// Unlike a collapsed file, it does not read as put away. Scrolling to
+    /// one of its lines shows the rows again, and like a collapsed file it
+    /// keeps the state when [`Self::set_files`] still carries its path.
+    pub fn set_file_rows_hidden(&mut self, path: &str, hidden: bool, cx: &mut Context<Self>) {
+        let Some(file) = self.file_ix(path) else {
+            return;
+        };
+        let path = self.files[file].path().clone();
+        let changed = if hidden {
+            self.rows_hidden.insert(path)
+        } else {
+            self.rows_hidden.remove(&path)
+        };
+        if changed {
+            self.rebuild_at_anchor();
+            cx.notify();
+        }
+    }
+
     /// Reveals and scrolls to a source line, expanding its file and hidden
     /// context if needed. The line lands in the middle of the viewport, clear
     /// of the pinned file header; near the document's ends it lands as close
@@ -1110,7 +1142,9 @@ impl DiffState {
         if self.line_index(&position).is_none() {
             return;
         }
-        if self.collapsed.remove(position.path().as_str()) {
+        let path = position.path().as_str();
+        // Both sets must be asked: `|` rather than `||`.
+        if self.collapsed.remove(path) | self.rows_hidden.remove(path) {
             self.rebuild_at_anchor();
         }
         if self.expand_line(&position).is_some() {
@@ -1210,7 +1244,9 @@ impl DiffState {
         if self.line_index(&position).is_none() {
             return;
         }
-        if self.collapsed.remove(position.path().as_str()) {
+        let path = position.path().as_str();
+        // Both sets must be asked: `|` rather than `||`.
+        if self.collapsed.remove(path) | self.rows_hidden.remove(path) {
             self.rebuild_at_anchor();
         }
         if self.expand_line(&position).is_some() {
@@ -1896,7 +1932,7 @@ impl DiffState {
         let mut rows = Vec::new();
         for (ix, file) in self.files.iter().enumerate() {
             rows.push(DisplayRow::File(ix));
-            if self.collapsed.contains(file.path()) {
+            if self.collapsed.contains(file.path()) || self.rows_hidden.contains(file.path()) {
                 continue;
             }
             if file.pairs().is_empty() {

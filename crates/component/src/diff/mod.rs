@@ -1542,10 +1542,13 @@ impl HeaderPlacement {
             pin: -state.horizontal_scroll().offset().x,
             viewport: state.viewport().width,
             collapsed: files.get(file).is_some_and(collapsed),
+            // A file with hidden rows ends in its header's border as well.
             after_collapsed: file
                 .checked_sub(1)
                 .and_then(|before| files.get(before))
-                .is_some_and(collapsed),
+                .is_some_and(|before| {
+                    collapsed(before) || state.is_file_rows_hidden(before.path())
+                }),
         }
     }
 }

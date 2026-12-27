@@ -69,6 +69,39 @@ fn collapsed_files_keep_their_header_and_survive_replacement(cx: &mut TestAppCon
 }
 
 #[gpui::test]
+fn hidden_rows_leave_the_file_expanded_until_a_line_is_revealed(cx: &mut TestAppContext) {
+    let state = cx.new(|cx| DiffState::new(DiffFile::parse(PATCH).unwrap(), cx));
+    let (events, _subscription) = record_events(cx, &state);
+    state.update(cx, |state, cx| {
+        state.set_file_rows_hidden("first.txt", true, cx);
+        assert!(state.is_file_rows_hidden("first.txt"));
+        assert!(!state.is_file_collapsed("first.txt"));
+        assert_eq!(code_rows(state, 0), 0);
+        assert!(matches!(state.rows()[0], DisplayRow::File(0)));
+        assert!(matches!(state.rows()[1], DisplayRow::File(1)));
+
+        // Collapsing and expanding the file leaves its rows hidden.
+        state.set_file_collapsed("first.txt", true, cx);
+        state.set_file_collapsed("first.txt", false, cx);
+        assert_eq!(code_rows(state, 0), 0);
+
+        // So does a newer patch revision that still carries the path.
+        state.set_files(DiffFile::parse(PATCH).unwrap(), cx);
+        assert!(state.is_file_rows_hidden("first.txt"));
+        assert_eq!(code_rows(state, 0), 0);
+
+        // Revealing a line shows the rows again.
+        state.scroll_to_line(
+            DiffLinePosition::new("first.txt", DiffSide::Modified, 2),
+            cx,
+        );
+        assert!(!state.is_file_rows_hidden("first.txt"));
+        assert!(code_rows(state, 0) > 0);
+    });
+    assert!(events.borrow().is_empty());
+}
+
+#[gpui::test]
 fn all_files_collapse_and_expand_together(cx: &mut TestAppContext) {
     let state = cx.new(|cx| DiffState::new(DiffFile::parse(PATCH).unwrap(), cx));
     let (events, _subscription) = record_events(cx, &state);
