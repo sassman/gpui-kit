@@ -26,6 +26,7 @@ fn test_diff_builder(cx: &mut TestAppContext) {
     assert!(defaults.syntax_highlight);
     assert!(defaults.annotations.items.is_empty());
     assert!(defaults.header.content.is_none());
+    assert!(defaults.header.accent.is_none());
     assert!(defaults.notice.is_none());
     assert!(defaults.annotation_content.is_none());
 
@@ -48,6 +49,7 @@ fn test_diff_builder(cx: &mut TestAppContext) {
                 div().child("header")
             }
         })
+        .header_accent(|document, _| (document.path().as_ref() == "after.rs").then(|| gpui::red()))
         .render_annotation({
             let annotation_calls = annotation_calls.clone();
             move |annotation, _, _| {
@@ -66,6 +68,8 @@ fn test_diff_builder(cx: &mut TestAppContext) {
     assert_eq!(diff.annotations.items[0].id(), annotation.id());
     assert_eq!(diff.annotations.items[0].position(), Some(&position));
     assert_eq!(diff.annotations.lines[&position], [0]);
+    let accent = diff.header.accent.as_ref().expect("an accent was set");
+    cx.update(|cx| assert_eq!(accent(&document, cx), Some(gpui::red())));
 
     // Existing consumers keep the original builder spellings.
     let compatibility = Diff::new(&state)

@@ -324,6 +324,7 @@ self.diff.update(cx, |state, cx| {
 | `render_header_title_suffix` | 紧接路径之后 |
 | `render_header_suffix` | 行数统计和状态之后 |
 | `render_header` | 替换文件头内容 |
+| `header_accent` | 文件头底部的彩色标线，固定的文件头同样显示 |
 
 ```rust
 Diff::new(&self.diff)

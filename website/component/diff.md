@@ -389,6 +389,7 @@ the shell, separator and collapse control:
 | `render_header_title_suffix` | Immediately after the path |
 | `render_header_suffix` | After the counts and status |
 | `render_header` | Replaces the content |
+| `header_accent` | A colored rule along the bottom, also on the pinned header |
 
 ```rust
 Diff::new(&self.diff)

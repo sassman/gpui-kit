@@ -211,6 +211,7 @@ impl DiffAnnotation {
 }
 
 type FileRenderer = Rc<dyn Fn(&DiffFile, &mut Window, &mut App) -> AnyElement>;
+type FileColor = Rc<dyn Fn(&DiffFile, &App) -> Option<Hsla>>;
 type AnnotationRenderer = Rc<dyn Fn(&DiffAnnotation, &mut Window, &mut App) -> AnyElement>;
 type MarkerRenderer = Rc<dyn Fn(&DiffGutterMarker, &mut Window, &mut App) -> AnyElement>;
 type RangeHandler = Rc<dyn Fn(&DiffLineRange, &mut Window, &mut App)>;
@@ -227,6 +228,7 @@ struct HeaderSlots {
     prefix: Option<FileRenderer>,
     title_suffix: Option<FileRenderer>,
     suffix: Option<FileRenderer>,
+    accent: Option<FileColor>,
 }
 
 #[derive(Default)]
@@ -485,6 +487,18 @@ impl Diff {
         E: IntoElement,
     {
         self.header.suffix = Some(file_renderer(render));
+        self
+    }
+
+    /// Draws a rule in the returned color along the bottom of a file's
+    /// header, to mark the file as being in an application-defined state.
+    /// The pinned header carries it too, so the mark stays in view while
+    /// the file's content scrolls. Return `None` for a plain header.
+    pub fn header_accent<F>(mut self, color: F) -> Self
+    where
+        F: Fn(&DiffFile, &App) -> Option<Hsla> + 'static,
+    {
+        self.header.accent = Some(Rc::new(color));
         self
     }
 
@@ -1676,6 +1690,11 @@ fn file_header_bar(
             .children(suffix)
             .into_any_element()
     };
+    let accent = code
+        .header
+        .accent
+        .as_ref()
+        .and_then(|color| color(document, cx));
     let state = code.state.clone();
     let name = document.path().clone();
     // The row lives inside the horizontally scrolled strip, but the header
@@ -1727,7 +1746,20 @@ fn file_header_bar(
                             state.update(cx, |state, cx| state.toggle_file_collapsed(file, cx))
                         }),
                 )
-                .child(div().flex_1().min_w_0().child(content)),
+                .child(div().flex_1().min_w_0().child(content))
+                // Laid over the strip's bottom padding, so marking a file
+                // does not move the rows below it.
+                .when_some(accent, |this, accent| {
+                    this.relative().child(
+                        div()
+                            .absolute()
+                            .bottom_0()
+                            .left_0()
+                            .right_0()
+                            .h(px(2.))
+                            .bg(accent),
+                    )
+                }),
         )
 }
 
